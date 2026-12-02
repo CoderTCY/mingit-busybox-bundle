@@ -5,7 +5,7 @@ Port of Git for Windows PR #3301:
 https://github.com/git-for-windows/git/pull/3301
 5907f977c89ac328533b4950ab5fdb66d9e704fe
 28f4250189a24d748494aab76feb1aac4000b221
-Rebased production context onto v2.56.0.windows.4, with bundle additions below.
+Rebased production context onto v2.56.1.windows.2, with bundle additions below.
 License: GPL-2.0-only, as the upstream Git source.
 The PR mock-shell diagnostic tests are not carried. Bundle acceptance uses
 real BusyBox shells, transports and hooks.
@@ -33,10 +33,10 @@ Signed-off-by: Johannes Schindelin <johannes.schindelin@gmx.de>
 ---
 
 diff --git a/Documentation/config/core.adoc b/Documentation/config/core.adoc
-index 4d40c16..5466ad0 100644
+index 4adffc3..e894d50 100644
 --- a/Documentation/config/core.adoc
 +++ b/Documentation/config/core.adoc
-@@ -815,3 +815,9 @@ core.WSLCompat::
+@@ -823,3 +823,9 @@ core.WSLCompat::
  	The default value is false. When set to true, Git will set the mode
  	bits of the file in the way of wsl, so that the executable flag of
  	files can be set or read correctly.
@@ -47,10 +47,10 @@ index 4d40c16..5466ad0 100644
 +	On Windows, this also selects the interpreter for `sh` and `bash`
 +	shebangs instead of searching the host PATH for those names.
 diff --git a/compat/mingw.c b/compat/mingw.c
-index 9c5a514..ff6994e 100644
+index 4c94e35..8c5ae27 100644
 --- a/compat/mingw.c
 +++ b/compat/mingw.c
-@@ -2005,6 +2005,10 @@ static char *path_lookup(const char *cmd, int exe_only)
+@@ -2246,6 +2246,10 @@ static char *path_lookup(const char *cmd, int exe_only)
  	if (strpbrk(cmd, "/\\"))
  		return xstrdup(cmd);
  
@@ -61,7 +61,7 @@ index 9c5a514..ff6994e 100644
  	path = mingw_getenv("PATH");
  	if (!path)
  		return NULL;
-@@ -2198,6 +2202,12 @@ static int is_msys2_sh(const char *cmd)
+@@ -2439,6 +2443,12 @@ static int is_msys2_sh(const char *cmd)
  		if (ret >= 0)
  			return ret;
  
@@ -75,10 +75,10 @@ index 9c5a514..ff6994e 100644
  		if (!p)
  			ret = 0;
 diff --git a/connect.c b/connect.c
-index feb0420..b3a1b0f 100644
+index 87d2e8b..31b9471 100644
 --- a/connect.c
 +++ b/connect.c
-@@ -1156,6 +1156,13 @@ static enum url_scheme parse_connect_url(const char *url_orig, char **ret_host,
+@@ -1170,6 +1170,13 @@ static enum url_scheme parse_connect_url(const char *url_orig, char **ret_host,
  			path++;
  	}
  
@@ -106,7 +106,7 @@ index 4624149..1085b1e 100644
  
  #if defined WITH_RUST
 diff --git a/run-command.c b/run-command.c
-index 27c31af..17accf1 100644
+index f301dba..0e49d97 100644
 --- a/run-command.c
 +++ b/run-command.c
 @@ -1,4 +1,5 @@
@@ -136,7 +136,7 @@ index 27c31af..17accf1 100644
  void child_process_init(struct child_process *child)
  {
  	struct child_process blank = CHILD_PROCESS_INIT;
-@@ -276,12 +291,19 @@ int sane_execvp(const char *file, char * const argv[])
+@@ -276,16 +291,23 @@ int sane_execvp(const char *file, char * const argv[])
  
  char *git_shell_path(void)
  {
@@ -149,17 +149,24 @@ index 27c31af..17accf1 100644
  	return xstrdup(SHELL_PATH);
  #else
 -	char *p = locate_in_PATH("sh");
--	convert_slashes(p);
--	return p;
+-	if (!p) {
+-		errno = ENOENT;
+-		return NULL;
 +	{
 +		char *p = locate_in_PATH("sh");
++		if (!p) {
++			errno = ENOENT;
++			return NULL;
++		}
 +		convert_slashes(p);
 +		return p;
-+	}
+ 	}
+-	convert_slashes(p);
+-	return p;
  #endif
  }
  
-@@ -416,7 +438,7 @@ static int prepare_cmd(struct strvec *out, const struct child_process *cmd)
+@@ -424,7 +446,7 @@ static int prepare_cmd(struct strvec *out, const struct child_process *cmd)
  	 * Add SHELL_PATH so in the event exec fails with ENOEXEC we can
  	 * attempt to interpret the command with 'sh'.
  	 */
